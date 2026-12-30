@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <inttypes.h>
 #include <stdatomic.h>
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
@@ -14,6 +15,19 @@
 #define GPIO_OUTPUT_DIGIT_2   21
 #define GPIO_OUTPUT_DP        5
 #define GPIO_OUTPUT_SEGMENTS  0b1000110010110010000000000000
+
+#ifdef CONFIG_BOARD_REV_1_0
+// NPN digit transistors (MMBT3904): high = on, low = off
+#define DIGIT_ON_REG          GPIO.out_w1ts
+#define DIGIT_OFF_REG         GPIO.out_w1tc
+#define DIGIT_OFF_LEVEL       0
+#else
+// PNP digit transistors (MMBT3906): low = on, high = off
+#define DIGIT_ON_REG          GPIO.out_w1tc
+#define DIGIT_OFF_REG         GPIO.out_w1ts
+#define DIGIT_OFF_LEVEL       1
+#endif
+
 #define TIMER_DIVIDER         16  //  Hardware timer clock divider
 #define TIMER_SCALE (TIMER_BASE_CLK / TIMER_DIVIDER) // convert counter value to seconds
 
@@ -66,16 +80,16 @@ static bool IRAM_ATTR segments_timer_on_alarm_cb(gptimer_handle_t timer, const g
     scan(((uint8_t*)&_segments)[digit] & 0x0F); //Anding with 0x0F to remove upper nibble
     switch (digit) {
         case 0:
-            GPIO.out_w1tc = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_2);
-            GPIO.out_w1ts = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_0);
+            DIGIT_OFF_REG = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_2);
+            DIGIT_ON_REG = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_0);
             break;
         case 1:
-            GPIO.out_w1tc = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_0);
-            GPIO.out_w1ts = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_1);
+            DIGIT_OFF_REG = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_0);
+            DIGIT_ON_REG = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_1);
             break;
         case 2:
-            GPIO.out_w1tc = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_1);
-            GPIO.out_w1ts = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_2);
+            DIGIT_OFF_REG = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_1);
+            DIGIT_ON_REG = ((uint32_t)1 << GPIO_OUTPUT_DIGIT_2);
             break;
     }
     //portENABLE_INTERRUPTS();
@@ -94,6 +108,10 @@ void segments_init(void)
     io_conf.pin_bit_mask = (uint64_t)GPIO_OUTPUT_SEGMENTS | (1ULL<<GPIO_OUTPUT_DP) | (1ULL<<GPIO_OUTPUT_DIGIT_0) | (1ULL<<GPIO_OUTPUT_DIGIT_1) | (1ULL<<GPIO_OUTPUT_DIGIT_2);
     io_conf.pull_down_en = 0;
     io_conf.pull_up_en = 0;
+    // Keep all digits off until the scan timer starts
+    gpio_set_level(GPIO_OUTPUT_DIGIT_0, DIGIT_OFF_LEVEL);
+    gpio_set_level(GPIO_OUTPUT_DIGIT_1, DIGIT_OFF_LEVEL);
+    gpio_set_level(GPIO_OUTPUT_DIGIT_2, DIGIT_OFF_LEVEL);
     gpio_config(&io_conf);
 
     gpio_set_level(GPIO_OUTPUT_DP, 1);

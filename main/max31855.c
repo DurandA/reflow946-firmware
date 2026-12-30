@@ -1,12 +1,19 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
+#include "sdkconfig.h"
 #include "esp_log.h"
 #include "driver/spi_master.h"
 #include "max31855.h"
 
+#ifdef CONFIG_BOARD_REV_1_1
+// MISO and CLK are swapped on rev 1.1
+#define PIN_NUM_MISO 14
+#define PIN_NUM_CLK  12
+#else
 #define PIN_NUM_MISO 12
 #define PIN_NUM_CLK  14
+#endif
 #define PIN_NUM_CS 15
 
 static const char *TAG = "MAX31855";
