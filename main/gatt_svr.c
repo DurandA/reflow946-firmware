@@ -240,7 +240,7 @@ gatt_svr_chr_access_rs_profile(uint16_t conn_handle, uint16_t attr_handle,
         if (ble_uuid_cmp(uuid, BLE_UUID128_DECLARE(GATT_RS_NVS_PROFILE_UUID)) == 0) {
             load_profile(&profile);
         } else {
-            p_profile = get_profile;
+            p_profile = get_profile();
         }
         rc = os_mbuf_append(ctxt->om, p_profile,
                             sizeof(reflow_profile_t));
@@ -286,11 +286,15 @@ static int
 gatt_svr_chr_access_rs_duty(uint16_t conn_handle, uint16_t attr_handle,
                                     struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
+#ifdef CONFIG_ZERO_CROSSING_DRIVER
+    /* The output is only switched on or off, so there is no duty cycle */
+    return ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR ?
+           BLE_ATT_ERR_WRITE_NOT_PERMITTED : BLE_ATT_ERR_READ_NOT_PERMITTED;
+#else
     int rc;
 
     uint32_t pulse_delay;
     switch (ctxt->op) {
-#ifndef CONFIG_ZERO_CROSSING_DRIVER
     case BLE_GATT_ACCESS_OP_READ_CHR:
         atomic_load(&ato_pulse_delay);
         rc = os_mbuf_append(ctxt->om, &pulse_delay,
@@ -304,12 +308,12 @@ gatt_svr_chr_access_rs_duty(uint16_t conn_handle, uint16_t attr_handle,
                                 &pulse_delay, NULL);
         atomic_store(&ato_pulse_delay, pulse_delay);
         return rc;
-#endif
 
     default:
         assert(0);
         return BLE_ATT_ERR_UNLIKELY;
     }
+#endif
 }
 
 static int
