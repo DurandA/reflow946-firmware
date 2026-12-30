@@ -1,5 +1,24 @@
 menu "Reflow946"
 
+choice BOARD_REV
+	prompt "Board revision"
+	default BOARD_REV_1_0
+	help
+	  Hardware revision of the Reflow946 board. It is printed in the title
+	  block of the schematics. This selects the polarity of the display digit
+	  transistors and the MAX31855 pins.
+
+config BOARD_REV_1_0
+	bool "1.0 (NPN digit transistors, MMBT3904)"
+
+config BOARD_REV_1_1
+	bool "1.1 (PNP digit transistors, MMBT3906, MISO/CLK swapped)"
+
+config BOARD_REV_1_2
+	bool "1.2 (PNP digit transistors, MMBT3906)"
+
+endchoice
+
 config ZERO_CROSSING_DRIVER
 	bool "Use zero-crossing TRAC driver"
 	help
